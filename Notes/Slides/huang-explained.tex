@@ -1,0 +1,382 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{qmlexplained}
+
+\title[Huang et al. (2021), explained]{When does a quantum model actually win?}
+\author{}
+\date{}
+
+\begin{document}
+
+% =====================================================================
+{\setbeamercolor{background canvas}{bg=indigo}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  % decorative "everyone is a stranger" similarity table
+  \begin{scope}[shift={($(current page.south east)+(-5.0,1.4)$)}]
+    \foreach \i in {0,...,7} \foreach \j in {0,...,7} {
+      \pgfmathsetmacro{\v}{max(exp(-((\i-\j)^2)/3),0.08)}
+      \fill[teal, fill opacity=\v] (0.5*\j,3.5-0.5*\i) rectangle ++(0.44,0.44);
+    }
+  \end{scope}
+\end{tikzpicture}
+\vspace*{1.1cm}
+{\color{coral}\bfseries\small A beginner's walkthrough\par}\vspace{0.2cm}
+{\color{white}\bfseries\huge When does a quantum\\[2pt] model actually win?\par}\vspace{0.4cm}
+\begin{minipage}{0.6\textwidth}\raggedright
+{\color{pale}\small Huang et al. (Google Quantum AI \& Caltech),\\
+\emph{Power of data in quantum machine learning},\\ Nature Communications 12, 2631 (2021)}
+\end{minipage}
+\end{frame}}
+
+% =====================================================================
+\section{Overview}
+\begin{frame}{The paper in one sentence}
+\vspace{0.2cm}
+\begin{tikzpicture}
+  \node[rounded corners=4pt, fill=pale, text width=14cm, inner sep=10pt, align=flush left, font=\large] {%
+    A quantum model can only beat a normal computer if its sense of \textcolor{coral}{\bfseries ``similar''} is genuinely
+    different from every classical model's, and \textcolor{teal}{\bfseries learning from data} closes that gap more often than people expected.};
+\end{tikzpicture}
+
+\vspace{0.45cm}
+\begin{tikzpicture}[every node/.style={rounded corners=3pt, text width=3.0cm, minimum height=2.3cm, inner sep=7pt, align=flush left, anchor=north west}]
+  \node[fill=indigo!8] at (0,0) {{\color{coral}\bfseries\footnotesize PART 1}\\[2pt] {\bfseries Data changes the game}\\[3pt]
+     \footnotesize Why ``hard to simulate'' isn't enough.};
+  \node[fill=indigo!8] at (3.72,0) {{\color{coral}\bfseries\footnotesize PART 2}\\[2pt] {\bfseries A test for advantage}\\[3pt]
+     \footnotesize How much data learning needs, and the number $g$.};
+  \node[fill=indigo!8] at (7.44,0) {{\color{coral}\bfseries\footnotesize PART 3}\\[2pt] {\bfseries A better quantum kernel}\\[3pt]
+     \footnotesize Why the standard one fails, and a fix.};
+  \node[fill=indigo!8] at (11.16,0) {{\color{coral}\bfseries\footnotesize PART 4}\\[2pt] {\bfseries Experiments}\\[3pt]
+     \footnotesize Up to 30 simulated qubits.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Recap: where the first paper left us}
+\centering
+\begin{tikzpicture}
+  \node[box, text width=1.9cm, minimum height=1.2cm] (d) at (1.2,0) {\bfseries data $x$};
+  \node[tint=purple, text width=2.3cm, minimum height=1.2cm] (f) at (4.0,0) {\bfseries quantum\\feature map};
+  \node[box, text width=2.3cm, minimum height=1.2cm] (k) at (7.05,0) {\bfseries similarity\\table};
+  \node[box, text width=1.9cm, minimum height=1.2cm] (s) at (9.95,0) {\bfseries SVM};
+  \node[tint=coral, text width=1.9cm, minimum height=1.2cm] (l) at (12.75,0) {\bfseries label};
+  \draw[arr] (d) -- (f); \draw[arr] (f) -- (k); \draw[arr] (k) -- (s); \draw[arr] (s) -- (l);
+\end{tikzpicture}
+
+\vspace{0.35cm}
+\callout[coral]{\textbf{The hope:} if a normal computer can't \emph{calculate} the quantum similarity, then the quantum model should beat it.
+This paper asks whether that reasoning holds up.}
+
+\vspace{0.35cm}
+\begin{columns}[T]
+\column{0.31\textwidth}
+\keypoint{Kernel}{A similarity measure: two data points in, one number out. Quantum or classical.}
+\column{0.31\textwidth}
+\keypoint{Training data, $N$}{The labelled examples a model learns from. $N$ is how many there are.}
+\column{0.31\textwidth}
+\keypoint{Classical model}{Any learner on a normal computer: an SVM with a Gaussian kernel, a neural network, a random forest\ldots}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Part 1 \textperiodcentered{} Data changes the game}
+\sectionslide{Part 1}{Data changes the game}{Why ``hard to simulate'' is not the same as ``hard to learn''}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The hopeful argument has a gap}
+\begin{columns}[T]
+\column{0.47\textwidth}
+\centering
+\begin{tikzpicture}
+  \node[box, text width=5.6cm, minimum height=1.05cm] (a) at (0,0) {Quantum circuits are hard to simulate on a normal computer};
+  \node[box, text width=5.6cm, minimum height=1.05cm] (b) at (0,-1.75) {So a quantum model sees patterns a normal computer can't};
+  \node[tint=coral, text width=5.6cm, minimum height=1.05cm] (c) at (0,-3.5) {So quantum machine learning wins};
+  \draw[arr] (a) -- (b);
+  \draw[arr, coral, dashed] (b) -- (c);
+  \node[circle, fill=coral, text=white, font=\bfseries\small, inner sep=1pt, minimum size=0.5cm] at ($(b.south)!0.5!(c.north)$) {$\times$};
+  \node[font=\footnotesize\bfseries, color=coral, anchor=west] at ($(b.south)!0.5!(c.north)+(0.4,0)$) {not necessarily};
+  \node[badge] at ($(b.south)!0.5!(c.north)+(-0.55,0)$) {1};
+\end{tikzpicture}
+\column{0.5\textwidth}
+\ann{1}{The catch}{A normal computer doesn't have to \emph{simulate} the quantum circuit. It only has to \emph{learn the pattern} from examples.}
+\keypoint{Examples carry information}{Each training example is an answer produced by the quantum process itself, so data can stand in for computing power.}
+\vspace{2pt}
+\callout[teal]{\textbf{Analogy:} you can't compute tomorrow's weather from the laws of physics in your head. But after watching enough days, you can learn that dark clouds usually mean rain.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Hard to compute can still be easy to learn}
+\begin{columns}[T]
+\column{0.6\textwidth}
+\begin{tikzpicture}
+  \node[qbox, text width=2.1cm, minimum height=1.6cm] (p) at (1.15,2.2) {\bfseries hard quantum process\\ \normalfont\scriptsize too hard to simulate};
+  \draw[arr] (p.east) -- (3.55,2.2);
+  \draw[softline, line width=0.8pt] (3.8,0.3) -- (8.9,0.3) node[above left, font=\scriptsize, color=muted] {input $x$};
+  \draw[softline, line width=0.8pt] (3.8,0.3) -- (3.8,4.4) node[below right, font=\scriptsize, color=muted] {output};
+  \draw[coral, line width=1.3pt, domain=-1.0:1.0, samples=50] plot ({6.4+2.2*\x},{0.65+3.2*\x*\x});
+  \foreach \u/\e in {-0.95/0.07,-0.75/-0.06,-0.5/0.08,-0.25/-0.05,0.0/0.06,0.2/-0.07,0.75/0.06,0.92/-0.05}
+    \fill[indigo] ({6.4+2.2*\u},{0.65+3.2*\u*\u+\e}) circle (0.09);
+  \draw[muted, dashed] (7.5,0.3) -- (7.5,1.45);
+  \draw[coral, line width=1.2pt, fill=white] (7.5,1.45) circle (0.13);
+  \node[badge] at (p.north west) {1};
+  \node[badge] at (5.4,3.3) {2};
+  \node[badge] at (7.95,1.15) {3};
+  \node[capt, anchor=north west] at (3.8,-0.05) {dots = training examples, line = learned fit};
+\end{tikzpicture}
+\column{0.37\textwidth}
+\ann{1}{Hard to compute}{Predicting one output from scratch would need a quantum computer.}
+\ann{2}{A simple shape}{Yet in the paper's example, the outputs follow a simple quadratic pattern in the inputs (drawn here as a bowl).}
+\ann{3}{Easy to learn}{With enough examples, a classical model fits that pattern and predicts new inputs (open circle) well.}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Part 2 \textperiodcentered{} A test for advantage}
+\sectionslide{Part 2}{A test for advantage}{How much data learning needs, and how to compare two models before seeing any labels}
+
+% ---------------------------------------------------------------------
+\begin{frame}{How well can a model learn? Similarity vs.\ data}
+\centering
+\vspace{0.1cm}
+{\LARGE $\text{prediction error} \;\lesssim\; \sqrt{\dfrac{\tikzmarknode{s}{\color{coral}\boldsymbol{s}}}{\tikzmarknode{N}{\color{teal}\boldsymbol{N}}}}$}
+\begin{tikzpicture}[remember picture, overlay]
+  \node[badge] at ($(s.east)+(0.3,0.05)$) {1};
+  \node[badge] at ($(N.east)+(0.3,-0.05)$) {2};
+\end{tikzpicture}
+\par\vspace{0.1cm}{\scriptsize\color{muted} (up to a constant factor)\par}
+\vspace{0.25cm}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\ann{1}{$s$: model complexity}{How much this similarity measure has to ``strain'' to explain the labels. Smaller is better.}
+\column{0.46\textwidth}
+\ann{2}{$N$: number of examples}{More data always shrinks the error. This is the ``power of data''.}
+\end{columns}
+\vspace{0.15cm}
+\begin{tikzpicture}
+  \foreach \px/\title/\cols/\cap in {0/{Similarity matches the labels: small $s$}/{coral,coral,coral,coral,teal,teal,teal,teal}/{neighbours share a colour: similarity predicts the label},
+                                     7.5/{Similarity ignores the labels: large $s$}/{coral,teal,coral,teal,coral,teal,coral,teal}/{neighbours often differ, so similarity is a poor guide}} {
+    \fill[pale, rounded corners=3pt] (\px,0) rectangle (\px+7.3,1.85);
+    \node[font=\small\bfseries, color=indigo, anchor=west] at (\px+0.25,1.5) {\title};
+    \draw[softline, line width=1.6pt] (\px+0.8,0.85) -- (\px+6.5,0.85);
+    \foreach \c [count=\k from 0] in \cols \fill[\c] (\px+0.8+0.814*\k,0.85) circle (0.15);
+    \node[capt, anchor=west] at (\px+0.25,0.3) {\cap};
+  }
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The key test: the geometric difference $g$}
+\begin{columns}[T]
+\column{0.6\textwidth}
+\begin{tikzpicture}[pt/.style={circle, fill=indigo, text=white, font=\bfseries\scriptsize, minimum size=0.45cm, inner sep=0}]
+  \foreach \px/\title in {0/classical model's view, 4.55/quantum model's view} {
+    \fill[pale, rounded corners=3pt] (\px,0) rectangle (\px+4.3,2.9);
+    \node[font=\footnotesize\bfseries, color=indigo] at (\px+2.15,2.6) {\title};
+  }
+  % classical view: A-B close, C-D close
+  \draw[softline, line width=2pt] (0.8,1.6) -- (1.4,1.95); \draw[softline, line width=2pt] (2.9,1.6) -- (3.45,1.95);
+  \foreach \l/\p in {A/{(0.8,1.6)}, B/{(1.4,1.95)}, C/{(2.9,1.6)}, D/{(3.45,1.95)}, E/{(2.1,0.5)}} \node[pt] at \p {\l};
+  % quantum view: A-C close, B-E close
+  \draw[softline, line width=2pt] (5.3,1.6) -- (5.9,1.95); \draw[softline, line width=2pt] (7.4,1.6) -- (7.95,1.95);
+  \foreach \l/\p in {A/{(5.3,1.6)}, C/{(5.9,1.95)}, B/{(7.4,1.6)}, E/{(7.95,1.95)}, D/{(6.6,0.5)}} \node[pt] at \p {\l};
+  \node[badge] at (0,2.9) {1};
+  % gauge
+  \shade[left color=teal, right color=coral, rounded corners=2pt] (0.2,-0.75) rectangle (8.65,-0.45);
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0.2,-0.4) {$g \approx 1$};
+  \node[font=\footnotesize\bfseries, anchor=south east] at (8.65,-0.4) {$g$ large};
+  \node[badge] at (-0.05,-0.6) {2};
+  \node[font=\footnotesize, text width=3.9cm, align=flush left, anchor=north west] at (0.2,-0.9) {Views agree: a classical model will match or beat the quantum one, \emph{for any labels}.};
+  \node[font=\footnotesize, text width=3.9cm, align=flush left, anchor=north east] at (8.65,-0.9) {Views differ: some labellings exist where the quantum model wins.};
+\end{tikzpicture}
+\column{0.37\textwidth}
+\ann{1}{Two views of one dataset}{Each model has its own idea of which points are ``near'' each other. Linked points are near.}
+\ann{2}{Compare the views}{$g$ measures how differently the two similarity tables see the same points.}
+\keypoint{No labels needed}{$g$ comes from the two tables alone, on a normal computer. Precisely: $s_{\text{classical}} \le g^2\, s_{\text{quantum}}$.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{A checklist for spotting quantum advantage}
+\centering
+\begin{tikzpicture}[dia/.style={diamond, aspect=2.3, fill=pale, align=center, inner sep=0pt, font=\footnotesize}]
+  \node[box, text width=2.5cm, minimum height=1.3cm] (st) at (1.45,0) {your data, a quantum model, tuned classical models};
+  \node[dia, text width=1.6cm] (d1) at (5.15,0) {\bfseries Is $g$ large?};
+  \node[dia, text width=2.3cm] (d2) at (9.3,0) {\bfseries Labels favour\\quantum? \normalfont($s_C \gg s_Q$)};
+  \node[fill=coral, text=white, rounded corners=3pt, text width=2.0cm, align=center, minimum height=1.3cm, font=\small\bfseries] (yes) at (13.35,0) {possible quantum advantage};
+  \node[box, text width=3.2cm] (n1) at (5.15,-2.0) {classical will match or win, whatever the labels};
+  \node[box, text width=3.2cm] (n2) at (9.3,-2.0) {classical is still fine for these labels};
+  \draw[arr] (st) -- (d1);
+  \draw[arr] (d1) -- node[above, font=\scriptsize\bfseries] {yes} (d2);
+  \draw[arr] (d2) -- node[above, font=\scriptsize\bfseries] {yes} (yes);
+  \draw[arr] (d1) -- node[right, font=\scriptsize\bfseries] {no} (n1);
+  \draw[arr] (d2) -- node[right, font=\scriptsize\bfseries] {no} (n2);
+  \node[badge] at (d1.north) {1};
+  \node[badge] at (d2.north) {2};
+\end{tikzpicture}
+
+\vspace{0.3cm}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\ann{1}{Screen without labels}{If $g$ is small, stop: no labelling of this data gives the quantum model a real edge.}
+\column{0.46\textwidth}
+\ann{2}{Check the actual labels}{Compare model complexities $s_C$ and $s_Q$: about $N^3$ steps on a normal computer, given the tables.}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Part 3 \textperiodcentered{} A better quantum kernel}
+\sectionslide{Part 3}{A better quantum kernel}{Why the standard quantum kernel struggles at scale, and the authors' fix}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The standard quantum kernel: everyone's a stranger}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\begin{tikzpicture}
+  \foreach \px/\w/\title in {0/6/{a useful table}, 4.05/0.25/{standard kernel, many qubits}} {
+    \node[font=\footnotesize\bfseries, color=indigo, anchor=south] at (\px+1.65,3.35) {\title};
+    \foreach \i in {0,...,9} \foreach \j in {0,...,9} {
+      \pgfmathsetmacro{\v}{max(exp(-((\i-\j)^2)/\w),0.06)}
+      \fill[teal, fill opacity=\v] (\px+0.33*\j,2.97-0.33*\i) rectangle ++(0.3,0.3);
+    }
+  }
+  \node[badge] at (7.7,3.0) {1};
+  \node[badge] at (7.7,1.6) {2};
+  \node[capt, anchor=north] at (1.65,-0.05) {nearby points look alike};
+  \node[capt, anchor=north] at (5.7,-0.05) {only the diagonal survives};
+\end{tikzpicture}
+\column{0.41\textwidth}
+\ann{1}{Too much room}{With many qubits, any two data points land almost completely apart.}
+\ann{2}{Similarity $\approx$ 0}{The table goes blank except the diagonal: each point only resembles itself.}
+\ann{3}{Nothing to learn from}{A new point looks unlike every training point. $g$ shrinks; classical models catch up.}
+\end{columns}
+\callout{\textbf{Analogy:} a library so huge that no two books share a shelf, so ``find me something similar'' always comes back empty. In their tests, adding qubits tended to make the standard quantum kernel \emph{worse}.}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The fix: projected quantum kernels}
+\centering
+\begin{tikzpicture}
+  \node[box, text width=1.3cm, minimum height=1.2cm] (d) at (0.85,0) {\bfseries data\\$x$};
+  \node[qbox, text width=2.3cm, minimum height=2.2cm] (q) at (3.65,0) {\bfseries quantum circuit\\ \normalfont\scriptsize same encoding, huge space};
+  \draw[arr] (d) -- (q);
+  \foreach \y/\a [count=\k] in {0.99/70, 0.33/20, -0.33/130, -0.99/-30} {
+    \draw[indigo, line width=0.9pt] (6.6,\y) circle (0.26);
+    \draw[-{Stealth[length=1.6mm]}, coral, line width=1.1pt] (6.6,\y) -- ++(\a:0.26);
+    \draw[arr] (q.east) -- (6.29,\y);
+    \draw[arr] (6.91,\y) -- (8.25,0);
+  }
+  \node[capt, anchor=north] at (6.6,-1.3) {one summary per qubit};
+  \node[tint=teal, text width=2.75cm, minimum height=1.5cm] (c) at (9.75,0) {\bfseries compare the summaries\\ \normalfont\scriptsize $\exp(-\gamma \times \text{difference})$};
+  \node[tint=coral, text width=1.6cm, minimum height=1.2cm] (s) at (12.6,0) {\bfseries similarity};
+  \draw[arr] (c) -- (s);
+  \node[badge] at (q.north west) {1};
+  \node[badge] at (6.6,1.6) {2};
+  \node[badge] at (c.north west) {3};
+\end{tikzpicture}
+
+\vspace{0.3cm}
+\begin{columns}[T]
+\column{0.31\textwidth}
+\ann{1}{Same quantum encoding}{Data still goes through the quantum circuit, so the result can be hard to copy classically.}
+\column{0.31\textwidth}
+\ann{2}{One qubit at a time}{Instead of comparing giant states, read a small summary of each qubit (its \emph{reduced state}).}
+\column{0.31\textwidth}
+\ann{3}{Compare summaries}{Nearby points look nearby again, so $g$ grows and a real advantage becomes possible.}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Part 4 \textperiodcentered{} Experiments}
+\sectionslide{Part 4}{Experiments}{Clothing images, three quantum encodings, and up to 30 simulated qubits}
+
+% ---------------------------------------------------------------------
+\begin{frame}{How they tested it}
+\centering
+\begin{tikzpicture}
+  \node[box, text width=2.2cm, minimum height=1.35cm] (a) at (1.3,0) {\bfseries Fashion-MNIST\\ \normalfont\scriptsize images of clothing};
+  \node[box, text width=2.2cm, minimum height=1.35cm] (b) at (4.3,0) {\bfseries shrink to $n$ numbers\\ \normalfont\scriptsize (PCA), $n \le 30$};
+  \node[tint=purple, text width=3.0cm, minimum height=0.8cm, font=\footnotesize] (e1) at (8.0,1.05) {\textbf{E1:} no entanglement};
+  \node[tint=purple, text width=3.0cm, minimum height=0.8cm, font=\footnotesize] (e2) at (8.0,0) {\textbf{E2:} Havlicek-style (IQP)};
+  \node[tint=purple, text width=3.0cm, minimum height=0.8cm, font=\footnotesize] (e3) at (8.0,-1.05) {\textbf{E3:} Hamiltonian evolution};
+  \node[tint=coral, text width=2.6cm, minimum height=1.35cm] (m) at (12.4,0) {\bfseries compare models\\ \normalfont\scriptsize quantum, projected, 6 classical};
+  \draw[arr] (a) -- (b);
+  \foreach \e in {e1,e2,e3} {\draw[arr] (b.east) -- (\e.west); \draw[arr] (\e.east) -- (m.west);}
+  \node[badge] at (a.north west) {1};
+  \node[badge] at (b.north west) {2};
+  \node[badge] at (e1.north west) {3};
+  \node[badge] at (m.north west) {4};
+\end{tikzpicture}
+
+\vspace{0.35cm}
+\begin{columns}[T]
+\column{0.31\textwidth}
+\ann{1}{Two kinds of labels}{Classical: the real labels (shirt vs.\ dress). Quantum: outputs of a quantum circuit run after the encoding, a best case for quantum models.}
+\column{0.31\textwidth}
+\ann{3}{Three encodings}{From least to most ``quantum''. E2 is the encoding from the first paper.}
+\column{0.31\textwidth}
+\ann{4}{Tough opponents}{Best of six tuned classical models: Gaussian SVM, linear SVM, AdaBoost, random forest, neural network, gradient boosting.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{What they found}
+\centering
+\begin{tikzpicture}[chip/.style={rounded corners=2pt, text=white, font=\scriptsize\bfseries, text width=2.2cm, align=center, inner sep=3pt}]
+  \fill[pale, rounded corners=4pt] (0,0) rectangle (7.2,-5.3);
+  \node[font=\bfseries, color=indigo, anchor=west] at (0.3,-0.45) {Ordinary datasets};
+  \foreach \y/\c/\chiptag/\txt in {-1.3/teal/classical wins/{Real image labels},
+                               -2.3/teal/no quantum edge/{Quantum labels, encodings E1 and E2},
+                               -3.3/coral/{mild quantum edge}/{Quantum labels, encoding E3, \emph{projected} kernel}} {
+    \node[chip, fill=\c, anchor=west] at (0.3,\y) {\chiptag};
+    \node[font=\footnotesize, text width=4.0cm, align=flush left, anchor=west] at (2.95,\y) {\txt};
+  }
+  \node[capt, text width=6.6cm, align=flush left, anchor=north west] at (0.3,-4.0) {Tuned classical models matched or beat the standard quantum kernel, even on labels made by quantum circuits.};
+  \fill[coral!12, rounded corners=4pt] (7.6,0) rectangle (14.85,-5.3);
+  \node[font=\bfseries, color=indigo, anchor=west] at (7.9,-0.45) {Engineered datasets};
+  \node[font=\bfseries\fontsize{32}{34}\selectfont, color=coral, anchor=west] at (7.9,-1.5) {\textgreater 20\%};
+  \node[font=\footnotesize, text width=6.6cm, align=flush left, anchor=north west] at (7.9,-2.15) {accuracy lead of the projected quantum kernel over the best classical model, at the largest sizes (up to 30 qubits).};
+  \node[font=\footnotesize, text width=6.6cm, align=flush left, anchor=north west] at (7.9,-3.45) {%
+    \textcolor{coral}{$\bullet$} Labels designed to maximise $g$: a best case.\\
+    \textcolor{coral}{$\bullet$} More training data shrinks the lead.\\
+    \textcolor{coral}{$\bullet$} The standard quantum kernel did poorly too.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The two papers side by side}
+\footnotesize
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{>{\leavevmode\color{indigo}\bfseries\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+ & \textbf{Havlicek et al.\ (2019)} & \textbf{Huang et al.\ (2021)} \\
+\midrule
+Main question & Can a quantum computer be the similarity machine for an SVM? & When does a quantum similarity machine actually beat classical ones? \\
+Quantum's role & Load data into qubits; measure how much two states overlap & Same, plus a \emph{projected} version that compares per-qubit summaries \\
+Needed to win & Similarity must be hard to compute classically & Hard to compute \emph{and} a large geometric difference $g$, given the data \\
+Standard kernel & The natural choice & Struggles at scale: all points look like strangers \\
+Data & Synthetic, built to be solvable & Fashion-MNIST with classical and quantum labels, plus engineered sets \\
+Scale & 2 real qubits & Up to 30 simulated qubits \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+% ---------------------------------------------------------------------
+{\setbeamercolor{background canvas}{bg=indigo}
+\begin{frame}[plain]
+\vspace*{0.5cm}
+{\color{coral}\bfseries\small Putting it to work\par}\vspace{0.15cm}
+{\color{white}\bfseries\LARGE What this means for a project\par}\vspace{0.45cm}
+\begin{tikzpicture}[ck/.style={circle, fill=coral, text=white, font=\bfseries\footnotesize, minimum size=0.55cm, inner sep=0}]
+  \foreach \y/\head/\txt [count=\k] in {
+      0/{Build the quantum kernel}/{Implement Havlicek's feature map and kernel (simulate 2 or more qubits).},
+      -1.2/{Always run a classical baseline}/{Tune a Gaussian-kernel SVM (and friends) on the same data.},
+      -2.4/{Compute $g$ before claiming anything}/{Use the two similarity tables; also check how ``blank'' the quantum table is.},
+      -3.6/{Try a projected kernel}/{Compare per-qubit summaries and see whether $g$ grows.}} {
+    \node[ck] at (0,\y) {\k};
+    \node[anchor=west, text width=12.5cm, align=flush left] at (0.55,\y) {{\color{white}\bfseries\small \head}\\[-1pt] {\color{pale}\footnotesize \txt}};
+  }
+\end{tikzpicture}
+\end{frame}}
+
+\end{document}

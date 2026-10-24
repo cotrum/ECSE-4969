@@ -1,0 +1,592 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{qmlexplained}
+\input{figures/dataset-info.tex}
+
+\title[Havlicek et al. (2019), explained]{How a quantum computer can classify data}
+\author{}
+\date{}
+
+\begin{document}
+
+% =====================================================================
+{\setbeamercolor{background canvas}{bg=indigo}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  % decorative "widest street" motif
+  \begin{scope}[shift={($(current page.south east)+(-5.2,1.3)$)}]
+    \draw[pale!45, dashed, line width=0.6pt] (-0.45,0.45) -- (3.55,4.45);
+    \draw[pale!45, dashed, line width=0.6pt] (0.45,-0.45) -- (4.45,3.55);
+    \draw[white, line width=1.2pt] (0,0) -- (4,4);
+    \foreach \p in {(0.2,1.6),(0.6,2.6),(1.2,3.3),(0.4,3.6),(1.9,4.0),(1.1,2.2)} \fill[coral] \p circle (0.11);
+    \foreach \p in {(1.7,0.3),(2.6,0.7),(3.3,1.6),(3.9,2.4),(2.4,1.4),(3.0,0.2)} \fill[teal] \p circle (0.11);
+  \end{scope}
+\end{tikzpicture}
+\vspace*{1.1cm}
+{\color{coral}\bfseries\small A beginner's walkthrough\par}\vspace{0.2cm}
+{\color{white}\bfseries\huge How a quantum computer\\[2pt] can classify data\par}\vspace{0.4cm}
+\begin{minipage}{0.6\textwidth}\raggedright
+{\color{pale}\small Havl\'i\v{c}ek et al. (IBM \& MIT),\\
+\emph{Supervised learning with quantum-enhanced feature spaces},\\ Nature 567, 209 (2019)}
+\end{minipage}
+\end{frame}}
+
+% =====================================================================
+\section{Overview}
+\begin{frame}{The paper in one sentence}
+\vspace{0.2cm}
+\begin{tikzpicture}
+  \node[rounded corners=4pt, fill=pale, text width=14cm, inner sep=10pt, align=left, font=\large] {%
+    Turn each data point into a \textcolor{coral}{\bfseries quantum state}, then sort the points into two groups
+    by finding a \textcolor{teal}{\bfseries flat cut} through the space of quantum states.};
+\end{tikzpicture}
+
+\vspace{0.45cm}
+\begin{tikzpicture}[every node/.style={rounded corners=3pt, text width=4.15cm, minimum height=2.4cm, inner sep=7pt, align=left, anchor=north west}]
+  \node[fill=indigo!8] at (0,0) {{\color{coral}\bfseries\footnotesize PART 0}\\[2pt] {\bfseries Just enough background}\\[3pt]
+     \footnotesize Classification, support vector machines, the kernel trick, and qubits.};
+  \node[fill=indigo!8] at (4.95,0) {{\color{coral}\bfseries\footnotesize PART 1}\\[2pt] {\bfseries The idea}\\[3pt]
+     \footnotesize How data is loaded into qubits, and the practice data the authors built.};
+  \node[fill=indigo!8] at (9.9,0) {{\color{coral}\bfseries\footnotesize PART 2}\\[2pt] {\bfseries Two ways to classify}\\[3pt]
+     \footnotesize Method 1 trains a quantum circuit; Method 2 uses the quantum computer to measure similarity.};
+\end{tikzpicture}
+\end{frame}
+
+% =====================================================================
+\section{Part 0 \textperiodcentered{} Just enough background}
+\sectionslide{Part 0}{Just enough background}{Classification, support vector machines, and qubits, in plain language}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The task: sort points into two groups}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\begin{tikzpicture}[scale=1]
+  \draw[softline, line width=0.8pt] (0,0) -- (7,0) node[below left, font=\footnotesize, color=muted] {$x_1$};
+  \draw[softline, line width=0.8pt] (0,0) -- (0,4.9) node[below right, font=\footnotesize, color=muted] {$x_2$};
+  \foreach \p in {(1.0,4.1),(1.7,4.4),(2.3,3.8),(1.3,3.2),(2.0,2.9),(2.8,4.3),(0.9,2.4),(2.6,3.3)} \fill[ptA] \p circle (0.13);
+  \foreach \p in {(4.6,1.8),(5.4,2.1),(5.9,1.3),(5.0,0.9),(4.2,1.0),(6.3,2.4),(4.9,0.4),(5.8,0.5)} \fill[ptB] \p circle (0.13);
+  \node[circle, fill=muted, text=white, font=\bfseries\small, inner sep=1.5pt, minimum size=0.5cm] at (3.6,2.4) {?};
+  \node[badge] at (0.5,3.6) {1};
+  \node[badge] at (4.1,2.85) {2};
+\end{tikzpicture}
+\column{0.4\textwidth}
+\vspace{0.3cm}
+\ann{1}{Training examples}{Each dot is one data point, described by two numbers $x_1$ and $x_2$. Its colour is its known label: \textcolor{coral}{\bfseries orange} or \textcolor{teal}{\bfseries teal}.}
+\ann{2}{A new point}{We don't know its colour yet. The classifier's job is to guess it from the examples.}
+\keypoint{Real-world version}{Emails $\rightarrow$ spam or not; medical scans $\rightarrow$ healthy or not. Same idea, just more numbers per point.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{An SVM draws the widest possible street}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\begin{tikzpicture}
+  \draw[softline, line width=0.8pt] (0,-0.2) -- (7,-0.2) node[below left, font=\footnotesize, color=muted] {$x_1$};
+  \draw[softline, line width=0.8pt] (0,-0.2) -- (0,4.9) node[below right, font=\footnotesize, color=muted] {$x_2$};
+  \draw[muted, dashed, line width=0.7pt] (1.05,0.85) -- (5.05,4.85);
+  \draw[muted, dashed, line width=0.7pt] (1.95,-0.05) -- (5.95,3.95);
+  \draw[indigo, line width=1.4pt] (1.2,0.1) -- (5.8,4.7);
+  \foreach \p in {(0.6,3.6),(1.2,4.3),(1.9,4.6),(0.7,2.4),(1.5,3.0),(2.4,4.1),(1.6,1.4),(3.2,3.0)} \fill[ptA] \p circle (0.13);
+  \foreach \p in {(5.6,1.2),(6.2,2.4),(4.6,0.3),(5.2,0.6),(6.6,3.4),(3.6,0.4),(3.8,1.8),(5.4,3.4)} \fill[ptB] \p circle (0.13);
+  \foreach \p in {(1.6,1.4),(3.2,3.0),(3.8,1.8),(5.4,3.4)} \draw[svring] \p circle (0.24);
+  \draw[darr] (4.3,4.1) -- (5.2,3.2);
+  \node[badge] at (2.12,1.78) {1};
+  \node[badge] at (5.15,4.0) {2};
+  \node[badge] at (4.3,1.5) {3};
+\end{tikzpicture}
+\column{0.4\textwidth}
+\vspace{0.3cm}
+\ann{1}{The dividing line}{Points on one side are called orange, points on the other side teal.}
+\ann{2}{The street}{Many lines would work. An SVM (support vector machine) picks the one with the widest empty gap, because a wide gap copes best with new points.}
+\ann{3}{Support vectors}{The few circled points touching the edges of the street. They alone decide where the line goes.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{When no line works, add a dimension}
+\centering
+\begin{tikzpicture}
+  % left: 1D
+  \draw[softline, line width=0.8pt] (0,1.6) -- (4.4,1.6);
+  \foreach \t in {-3,-2.5,-2,2,2.5,3} \fill[ptA] (2.2+0.6*\t,1.6) circle (0.12);
+  \foreach \t in {-1,-0.5,0.5,1} \fill[ptB] (2.2+0.6*\t,1.6) circle (0.12);
+  \node[capt] at (2.2,1.0) {one number per point:\\no single cut point separates them};
+  \node[badge] at (0.15,2.15) {1};
+  % arrow
+  \draw[arr] (4.9,1.6) -- (7.5,1.6);
+  \node[font=\small] at (6.2,1.95) {$x \;\mapsto\; (x,\, x^2)$};
+  \node[badge] at (6.2,1.2) {2};
+  % right: lifted
+  \draw[softline, line width=0.8pt] (8.4,0) -- (12.7,0) node[below left, font=\footnotesize, color=muted] {$x$};
+  \draw[softline, line width=0.8pt] (10.5,-0.05) -- (10.5,3.4) node[below right, font=\footnotesize, color=muted] {$x^2$};
+  \draw[softline, dashed, domain=-3.2:3.2, samples=60] plot ({10.5+0.6*\x},{0.33*\x*\x});
+  \draw[coral, line width=1.3pt] (8.4,0.83) -- (12.6,0.83);
+  \foreach \t in {-3,-2.5,-2,2,2.5,3} \fill[ptA] ({10.5+0.6*\t},{0.33*\t*\t}) circle (0.12);
+  \foreach \t in {-1,-0.5,0.5,1} \fill[ptB] ({10.5+0.6*\t},{0.33*\t*\t}) circle (0.12);
+  \node[badge] at (12.95,0.83) {3};
+\end{tikzpicture}
+
+\vspace{0.5cm}
+\begin{columns}[T]
+\column{0.31\textwidth}
+\ann{1}{Stuck in 1D}{Teal sits between two orange groups. No single cut point can split them.}
+\column{0.31\textwidth}
+\ann{2}{Lift the data}{Give every point a second coordinate: its square, $x^2$. Same data, new view.}
+\column{0.31\textwidth}
+\ann{3}{Now a line works}{In the lifted picture a straight cut separates the colours perfectly.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The kernel trick: it's all about similarity}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\begin{tikzpicture}
+  \node[circle, fill=coral, text=white, font=\bfseries\footnotesize, minimum size=0.55cm, inner sep=0] (A) at (0,3.85) {A};
+  \node[circle, fill=teal, text=white, font=\bfseries\footnotesize, minimum size=0.55cm, inner sep=0] (B) at (0,2.85) {B};
+  \node[qbox, text width=2.6cm] (K) at (2.9,3.35) {similarity machine\\(the \emph{kernel})};
+  \draw[arr] (A) -- (K.west |- A);
+  \draw[arr] (B) -- (K.west |- B);
+  \node[box, font=\bfseries\large, text=indigo] (v) at (6.0,3.35) {0.83};
+  \draw[arr] (K) -- (v);
+  \node[capt] at (6.0,2.55) {how alike\\A and B are};
+  \node[badge] at (K.north west) {1};
+  % grid
+  \begin{scope}[shift={(-0.25,1.65)}]
+    \foreach \v [count=\k from 0] in {1,.8,.6,.2,.1, .8,1,.7,.3,.1, .6,.7,1,.2,.2, .2,.3,.2,1,.8, .1,.1,.2,.8,1} {
+      \pgfmathtruncatemacro{\i}{\k/5}\pgfmathtruncatemacro{\j}{mod(\k,5)}
+      \fill[kcell, fill opacity=\v] (0.38*\j,-0.38*\i) rectangle ++(0.34,-0.34);}
+    \node[badge] at (-0.1,0.1) {2};
+    \node[capt] at (0.95,-2.15) {every pair};
+  \end{scope}
+  \node[box, text width=1.6cm] (svm) at (3.2,0.65) {\bfseries SVM};
+  \node[box, text width=1.9cm] (line) at (6.0,0.65) {dividing line};
+  \draw[arr] (1.75,0.65) -- (svm);
+  \draw[arr] (svm) -- (line);
+  \node[badge] at (svm.north west) {3};
+\end{tikzpicture}
+\column{0.4\textwidth}
+\vspace{0.2cm}
+\ann{1}{Compare two points}{A kernel takes two data points and returns one number: how alike they are (1 = identical, 0 = nothing alike).}
+\ann{2}{Fill a table}{Do this for every pair of training points. This table is \emph{all} the SVM ever looks at.}
+\ann{3}{Plug and play}{Any sensible similarity machine works, including one that runs on a quantum computer. That's the idea of this paper.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Quantum computing in three ideas}
+\begin{columns}[T]
+\column{0.31\textwidth}
+\centering
+\begin{tikzpicture}
+  \useasboundingbox (-1.3,-1.3) rectangle (1.3,1.3);
+  \draw[indigo, line width=1pt] (0,0) circle (0.8);
+  \node[font=\footnotesize\bfseries, color=muted] at (0,1.05) {0};
+  \node[font=\footnotesize\bfseries, color=muted] at (0,-1.05) {1};
+  \draw[-{Stealth[length=2.5mm]}, coral, line width=1.6pt] (0,0) -- (50:0.8);
+  \fill[ink] (0,0) circle (0.04);
+\end{tikzpicture}
+\par\raggedright
+{\color{indigo}\bfseries\small A qubit is a dial}\par\vspace{2pt}
+{\footnotesize A normal bit is 0 or 1. A qubit is more like an arrow that can point anywhere between 0 (up) and 1 (down).\par}
+\column{0.31\textwidth}
+\centering
+\begin{tikzpicture}
+  \useasboundingbox (-1.3,-1.3) rectangle (1.3,1.3);
+  \draw[indigo, line width=1pt] (0,0) circle (0.8);
+  \draw[-{Stealth[length=2.5mm]}, muted, line width=1.2pt] (0,0) -- (90:0.8);
+  \draw[-{Stealth[length=2.5mm]}, coral, line width=1.6pt] (0,0) -- (15:0.8);
+  \draw[-{Stealth[length=1.8mm]}, ink, line width=0.7pt] (85:1.0) arc (85:22:1.0);
+  \fill[ink] (0,0) circle (0.04);
+  \node[font=\footnotesize, color=muted] at (0,-1.05) {\phantom{1}};
+\end{tikzpicture}
+\par\raggedright
+{\color{indigo}\bfseries\small Gates turn the dial}\par\vspace{2pt}
+{\footnotesize A quantum program is a list of turns. We can make the turning angle depend on our data.\par}
+\column{0.31\textwidth}
+\centering
+\begin{tikzpicture}
+  \useasboundingbox (-0.5,-1.3) rectangle (2.1,1.3);
+  \fill[indigo] (0,-0.8) rectangle (0.6,0.6);
+  \fill[indigo!45] (1.0,-0.8) rectangle (1.6,-0.2);
+  \node[font=\scriptsize] at (0.3,0.82) {70\%};
+  \node[font=\scriptsize] at (1.3,0.02) {30\%};
+  \node[font=\footnotesize\bfseries, color=muted] at (0.3,-1.05) {0};
+  \node[font=\footnotesize\bfseries, color=muted] at (1.3,-1.05) {1};
+\end{tikzpicture}
+\par\raggedright
+{\color{indigo}\bfseries\small Looking gives 0 or 1 at random}\par\vspace{2pt}
+{\footnotesize Measuring forces a 0 or a 1. Repeat many times (``shots'') to learn the odds.\par}
+\end{columns}
+\vspace{0.35cm}
+\begin{tikzpicture}
+  \fill[amber!16, rounded corners=3pt] (0,0) rectangle (14.85,1.2);
+  \fill[indigo] (0.5,0.6) circle (0.15);
+  \fill[indigo] (1.2,0.6) circle (0.15);
+  \draw[indigo, line width=1.2pt, decorate, decoration={snake, amplitude=0.6mm, segment length=2mm}] (0.65,0.6) -- (1.05,0.6);
+  \node[anchor=west, text width=12.9cm, align=flush left, font=\footnotesize] at (1.65,0.6) {%
+    {\bfseries Bonus idea: entanglement.} Qubits can be linked so that their dials can no longer be described one at a time.
+    This linking is what makes quantum circuits hard to imitate on a normal computer.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Why anyone hopes this helps: the space grows very fast}
+\centering
+\begin{tikzpicture}[every node/.style={align=center}]
+  \foreach \cx/\n/\big/\lab in {2.3/2/4/2 qubits, 7.2/10/1{,}024/10 qubits, 12.1/50/{10\textsuperscript{15}}/50 qubits} {
+    \fill[pale, rounded corners=4pt] (\cx-2.25,0) rectangle (\cx+2.25,3.3);
+    \node[font=\bfseries\small, color=indigo] at (\cx,2.95) {\lab};
+    \node[font=\bfseries\fontsize{26}{28}\selectfont, color=coral] at (\cx,1.25) {\big};
+    \node[capt] at (\cx,0.35) {numbers needed to describe them};
+  }
+  \foreach \k in {0,1} \fill[indigo] (2.3-0.08+0.16*\k-0.08,2.35) circle (0.055);
+  \foreach \k in {0,...,9} \fill[indigo] (7.2-0.72+0.16*\k,2.35) circle (0.055);
+  \foreach \k in {0,...,24} {\fill[indigo] (12.1-1.92+0.16*\k,2.45) circle (0.05); \fill[indigo] (12.1-1.92+0.16*\k,2.25) circle (0.05);}
+\end{tikzpicture}
+
+\vspace{0.4cm}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\keypoint{Exponential growth}{Each extra qubit \emph{doubles} the numbers needed to write down the state. At 50 qubits that's about a quadrillion: too many for a normal computer to store.}
+\column{0.46\textwidth}
+\keypoint{A huge ``lifted space'' for cheap}{This is the lifting trick from earlier, but into a gigantic space reached with only a few qubits. The authors hope that helps classification.}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Part 1 \textperiodcentered{} The idea}
+\sectionslide{Part 1}{The idea}{How data gets into qubits, and the practice data the authors built}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The whole method in one picture}
+\centering
+\begin{tikzpicture}
+  \node[box, text width=2.7cm, minimum height=1.5cm] (d) at (1.65,0) {\bfseries Data point\\ \normalfont$(x_1, x_2)$};
+  \node[tint=purple, text width=2.7cm, minimum height=1.5cm] (c) at (5.4,0) {\bfseries Quantum circuit\\ \normalfont data sets the turns};
+  \node[qbox, text width=2.7cm, minimum height=1.5cm] (s) at (9.15,0) {\bfseries Quantum state\\ \normalfont the lifted point};
+  \node[tint=coral, text width=2.7cm, minimum height=0.7cm, inner sep=3pt, font=\footnotesize] (m1) at (12.9,0.42) {\bfseries Method 1\\\normalfont trained circuit};
+  \node[tint=teal, text width=2.7cm, minimum height=0.7cm, inner sep=3pt, font=\footnotesize] (m2) at (12.9,-0.42) {\bfseries Method 2\\\normalfont similarity + SVM};
+  \draw[arr] (d) -- (c); \draw[arr] (c) -- (s);
+  \draw[arr] (s.east) -- (m1.west); \draw[arr] (s.east) -- (m2.west);
+  \node[badge] at (d.north west) {1}; \node[badge] at (c.north west) {2};
+  \node[badge] at (s.north west) {3}; \node[badge] at (m1.north west) {4};
+  \foreach \x/\t in {1.65/{Start with ordinary numbers. Here each point has just two, $x_1$ and $x_2$, each between 0 and $2\pi$.},
+                     5.4/{Feed the numbers in as turning angles on 2 qubits. This step is called the \emph{feature map}.},
+                     9.15/{The qubits now hold a quantum state: the data point, lifted into a huge space.},
+                     12.9/{Find a flat cut that separates the two groups, using one of two methods (Part 2).}}
+    \node[text width=3.3cm, align=left, font=\footnotesize, anchor=north] at (\x,-1.15) {\t};
+\end{tikzpicture}
+
+\vspace{0.35cm}
+\callout{\textbf{Hardware:} the experiment used 2 of the 5 qubits on an IBM superconducting chip, cooled to near absolute zero.}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Warm-up: with one qubit, data becomes an angle}
+\begin{columns}[T]
+\column{0.6\textwidth}
+\vspace{0.6cm}
+\begin{tikzpicture}
+  \draw[softline, line width=0.8pt] (0,0) -- (3.6,0);
+  \foreach \x/\l in {0/0, 1.8/$\pi$, 3.6/$2\pi$} {\draw[softline] (\x,-0.1) -- (\x,0.1); \node[font=\scriptsize, color=muted] at (\x,-0.35) {\l};}
+  \foreach \a in {2.0,2.6,3.3,3.9} \fill[ptA] ({3.6*\a/6.2832},0) circle (0.1);
+  \foreach \a in {0.3,0.8,4.9,5.5,6.0} \fill[ptB] ({3.6*\a/6.2832},0) circle (0.1);
+  \node[badge] at (-0.1,0.55) {1};
+  \draw[arr] (3.95,0) -- (5.0,0);
+  \node[capt] at (4.45,0.45) {turn the\\dial by $x$};
+  \draw[indigo, line width=1pt] (6.7,0) circle (1.35);
+  \foreach \a in {2.0,2.6,3.3,3.9} \fill[ptA] ($(6.7,0)+({deg(\a)}:1.35)$) circle (0.1);
+  \foreach \a in {0.3,0.8,4.9,5.5,6.0} \fill[ptB] ($(6.7,0)+({deg(\a)}:1.35)$) circle (0.1);
+  \draw[indigo, line width=1.3pt] (6.7,-1.75) -- (6.7,1.75);
+  \node[badge] at (8.15,1.15) {2};
+  \node[badge] at (6.7,2.05) {3};
+\end{tikzpicture}
+\column{0.37\textwidth}
+\ann{1}{Data as an angle}{Each number $x$ becomes a turn of the qubit's dial by angle $x$.}
+\ann{2}{Wrapped onto a circle}{0 and $2\pi$ land on the same spot, so the number line wraps into a circle.}
+\ann{3}{A straight cut}{A straight line through the circle now separates the colours.}
+\vspace{2pt}
+\callout[indigo]{With 2 qubits and entanglement, this circle becomes a 15-dimensional shape: impossible to draw, and (the authors argue) hard to simulate.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Step 1: the feature-map circuit}
+\centering
+\begin{tikzpicture}
+  \draw[wire] (1.0,1.2) -- (12.25,1.2);
+  \draw[wire] (1.0,0) -- (12.25,0);
+  \node[anchor=east, font=\footnotesize, color=muted] at (0.95,1.2) {qubit 1};
+  \node[anchor=east, font=\footnotesize, color=muted] at (0.95,0) {qubit 2};
+  \foreach \dx/\lab in {0/one block, 5.4/the same block again} {
+    \begin{scope}[xshift=\dx cm]
+      \draw[softline, dashed, rounded corners=3pt] (1.1,-0.65) rectangle (6.15,1.85);
+      \node[capt, anchor=north] at (3.6,-0.7) {\lab};
+      \node[gate] at (1.55,1.2) {H}; \node[gate] at (1.55,0) {H};
+      \node[tint=purple, minimum width=1.55cm, minimum height=0.62cm, font=\footnotesize, inner sep=2pt] at (2.95,1.2) {turn by $x_1$};
+      \node[tint=purple, minimum width=1.55cm, minimum height=0.62cm, font=\footnotesize, inner sep=2pt] at (2.95,0) {turn by $x_2$};
+      \node[tint=coral, minimum width=2.1cm, minimum height=1.9cm, font=\footnotesize, fill=coral!14] at (5.0,0.6) {link both\\by\\$(\pi{-}x_1)(\pi{-}x_2)$};
+    \end{scope}}
+  \node[qbox, text width=1.35cm, minimum height=1.9cm, font=\footnotesize] at (13.0,0.6) {lifted\\data\\point};
+  \node[badge] at (1.55,2.15) {1};
+  \node[badge] at (2.95,2.15) {2};
+  \node[badge] at (5.0,2.15) {3};
+  \node[badge] at (11.55,1.85) {4};
+\end{tikzpicture}
+
+\vspace{0.3cm}
+\begin{columns}[T]
+\column{0.235\textwidth}
+\ann{1}{H gate}{Sets each dial halfway, so every outcome is possible.}
+\column{0.235\textwidth}
+\ann{2}{Data turns}{Qubit 1 turns by $x_1$, qubit 2 by $x_2$: the data goes in as angles.}
+\column{0.235\textwidth}
+\ann{3}{Link step}{Turns both qubits by an amount mixing $x_1$ and $x_2$; this entangles them.}
+\column{0.235\textwidth}
+\ann{4}{Do it twice}{The authors believe the repeated block is hard for a normal computer to imitate.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The practice data was built to fit the circuit}
+\begin{columns}[T]
+\column{0.43\textwidth}
+\centering
+\begin{tikzpicture}
+  \node[anchor=south west, inner sep=0] at (0,0) {\includegraphics[width=5.3cm]{figures/havlicek-data.png}};
+  \draw[softline] (0,0) rectangle (5.3,5.3);
+  \begin{scope}[x=5.3cm, y=5.3cm]
+    \renewcommand{\ptrad}{0.013}
+    \tikzset{ptA/.append style={draw=white, line width=0.4pt}, ptB/.append style={draw=white, line width=0.4pt}}
+    \input{figures/train-points.tex}
+    \node[badge] at (\gapx,\gapy) {3};
+  \end{scope}
+  \node[capt, anchor=north] at (2.65,-0.05) {$x_1$ from 0 to $2\pi$};
+  \node[capt, anchor=east] at (-0.05,2.65) {$x_2$};
+\end{tikzpicture}
+\column{0.54\textwidth}
+\ann{1}{Pick a hidden rule}{A random quantum operation $V$, plus a yes/no (parity) measurement.}
+\ann{2}{Score every point}{Feature map, then $V$, then measure: the average is a score from $-1$ to $+1$.}
+\ann{3}{Colour by score}{Above $+0.3$: orange. Below $-0.3$: teal. In between: discarded (white).}
+\ann{4}{Sample}{20 points per colour to train on (dots); fresh points to test.}
+\callout{\textbf{Solvable by design:} it tests the hardware, not quantum vs.\ classical on real data.}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Part 2 \textperiodcentered{} Two ways to classify}
+\sectionslide{Part 2}{Two ways to classify}{Method 1 trains a quantum circuit. Method 2 uses the quantum computer to measure similarity.}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Method 1: train a circuit's knobs}
+\centering
+\begin{tikzpicture}
+  \node[box, text width=2.6cm, minimum height=1.35cm] (e) at (1.6,0) {\bfseries Encode $x$\\ \normalfont\footnotesize feature map};
+  \node[tint=purple, text width=2.8cm, minimum height=1.35cm] (w) at (5.4,0) {\bfseries Adjustable circuit\\ \normalfont\footnotesize knobs $\theta$ we can tune};
+  \node[box, text width=2.6cm, minimum height=1.35cm] (m) at (9.2,0) {\bfseries Measure\\ \normalfont\footnotesize repeat 2{,}000 times};
+  \node[tint=coral, text width=2.6cm, minimum height=1.35cm] (v) at (12.9,0) {\bfseries Vote\\ \normalfont\footnotesize $\rightarrow$ label $+1$ or $-1$};
+  \draw[arr] (e) -- (w); \draw[arr] (w) -- (m); \draw[arr] (m) -- (v);
+  \draw[arr, coral] (v.south) -- ++(0,-0.6) -| (w.south);
+  \node[font=\footnotesize, anchor=north] at (9.15,-1.35) {\textcolor{coral}{$\circlearrowleft$} a normal computer nudges the knobs (SPSA), about 250 rounds};
+  \foreach \n/\k in {e/1, w/2, m/3, v/4} \node[badge] at (\n.north west) {\k};
+\end{tikzpicture}
+
+\vspace{0.5cm}
+\begin{columns}[T]
+\column{0.235\textwidth}
+\ann{1}{Encode}{Same feature map as before: data $\rightarrow$ quantum state.}
+\column{0.235\textwidth}
+\ann{2}{Adjustable circuit}{More turns and links, whose angles act like knobs we can tune.}
+\column{0.235\textwidth}
+\ann{3}{Measure}{Each run gives 2 bits. Repeating shows how likely each outcome is.}
+\column{0.235\textwidth}
+\ann{4}{Learn}{Compare votes with the true labels and nudge the knobs to make fewer mistakes.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Method 1: one prediction, step by step}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\centering
+\begin{tikzpicture}[y=0.042mm]
+  \node[capt, anchor=west] at (-0.3,980) {example: 2{,}000 shots (illustrative numbers)};
+  \foreach \x/\h/\c/\l in {0/820/coral/00, 1.2/640/coral/11, 2.4/300/teal/01, 3.6/240/teal/10} {
+    \fill[\c] (\x,0) rectangle ++(0.8,\h);
+    \node[font=\scriptsize, anchor=south] at (\x+0.4,\h) {\h};
+    \node[font=\footnotesize\bfseries, anchor=north] at (\x+0.4,0) {\l};
+  }
+  \draw[decorate, decoration={brace, mirror, amplitude=4pt}, coral, line width=0.8pt] (0,-90) -- (2.0,-90);
+  \draw[decorate, decoration={brace, mirror, amplitude=4pt}, teal, line width=0.8pt] (2.4,-90) -- (4.4,-90);
+  \node[font=\scriptsize, align=center] at (1.0,-230) {even: votes $+1$\\\textbf{1{,}460}};
+  \node[font=\scriptsize, align=center] at (3.4,-230) {odd: votes $-1$\\\textbf{540}};
+  \node[badge] at (-0.4,700) {1};
+  \node[badge] at (-0.4,-150) {2};
+\end{tikzpicture}
+\column{0.48\textwidth}
+\ann{1}{Each shot is random}{One run of the circuit gives one 2-bit outcome. Repeating it 2{,}000 times shows the odds.}
+\ann{2}{Group by parity}{Outcomes with an even number of 1s (00, 11) vote $+1$; odd ones (01, 10) vote $-1$.}
+\ann{3}{Decide}{Pick the bigger group: here 73\% vs 27\%, so predict $+1$. A tunable \emph{bias} $b$ can shift the threshold.}
+\vspace{2pt}
+\noindent\hspace{1.65em}\tikz\node[fill=coral, text=white, rounded corners=3pt, font=\bfseries\small, inner sep=5pt]{Prediction: $+1$ (orange)};
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Method 1: results, and a trick for noise}
+\begin{columns}[T]
+\column{0.4\textwidth}
+\begin{tikzpicture}[every node/.style={anchor=west}]
+  \foreach \y/\big/\txt in {0/{$\approx$100\%}/{test accuracy once the trained circuit had 2 or more layers},
+                             -1.75/250/{rounds of knob-tuning (SPSA) during training},
+                             -3.5/8/{two-qubit links in the deepest circuit, and it still worked on noisy hardware}} {
+    \fill[pale, rounded corners=3pt] (0,\y+0.75) rectangle (5.6,\y-0.75);
+    \node[font=\bfseries\LARGE, color=coral] at (0.15,\y) {\big};
+    \node[text width=3.0cm, font=\footnotesize, align=left] at (2.45,\y) {\txt};
+  }
+\end{tikzpicture}
+\column{0.57\textwidth}
+{\color{indigo}\bfseries\small The noise trick: zero-noise extrapolation}\par\vspace{4pt}
+\begin{tikzpicture}
+  \draw[softline, line width=0.8pt] (0,0) -- (4.6,0);
+  \draw[softline, line width=0.8pt] (0,0) -- (0,3.5);
+  \node[capt, anchor=west] at (0.1,3.6) {measured value};
+  \foreach \x/\l in {0/{0\\no noise}, 2.6/{1$\times$\\normal}, 3.9/{1.5$\times$\\slowed}} {\draw[softline] (\x,-0.08) -- (\x,0.08); \node[capt, anchor=north] at (\x,-0.1) {\l};}
+  \draw[coral, dashed, line width=1pt] (3.9,1.3) -- (0,3.1);
+  \fill[indigo] (2.6,1.9) circle (0.11);
+  \fill[indigo] (3.9,1.3) circle (0.11);
+  \node[star, star points=5, fill=coral, minimum size=0.42cm, inner sep=0] at (0,3.1) {};
+  \node[badge] at (2.6,2.35) {1};
+  \node[badge] at (3.9,1.75) {2};
+  \node[badge] at (-0.45,3.1) {3};
+  \node[font=\footnotesize, anchor=west, text width=2.75cm, align=flush left] at (4.8,2.7) {\textbf{1} normal run: some noise};
+  \node[font=\footnotesize, anchor=west, text width=2.75cm, align=flush left] at (4.8,1.7) {\textbf{2} run 1.5$\times$ slower: more noise};
+  \node[font=\footnotesize, anchor=west, text width=2.75cm, align=flush left] at (4.8,0.7) {\textbf{3} extend the line back to zero noise};
+\end{tikzpicture}
+\par\vspace{0.3cm}
+{\footnotesize Used on every circuit in both methods. It helped most for deeper circuits, where noise was the limiting factor.\par}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Method 2: the quantum similarity test}
+\begin{columns}[T]
+\column{0.66\textwidth}
+\begin{tikzpicture}
+  \draw[wire] (1.0,1.0) -- (7.0,1.0);
+  \draw[wire] (1.0,0) -- (7.0,0);
+  \node[anchor=east, font=\footnotesize, color=muted] at (0.95,1.0) {qubit 1};
+  \node[anchor=east, font=\footnotesize, color=muted] at (0.95,0) {qubit 2};
+  \node[tint=purple, fill=purple!16, minimum width=2.0cm, minimum height=1.65cm, font=\footnotesize] (enc) at (2.3,0.5) {encode\\point B ($x_j$)};
+  \node[tint=coral, fill=coral!14, minimum width=2.3cm, minimum height=1.65cm, font=\footnotesize] (und) at (4.8,0.5) {undo point A ($x_i$):\\run it backwards};
+  \node[gate, font=\scriptsize] at (6.6,1.0) {read};
+  \node[gate, font=\scriptsize] at (6.6,0) {read};
+  \draw[arr] (7.05,0.5) -- (7.6,0.5);
+  \node[qbox, text width=1.75cm, minimum height=1.65cm, font=\footnotesize] (res) at (8.65,0.5) {share of 00\\$=$ similarity};
+  \node[badge] at (enc.north west) {1};
+  \node[badge] at (und.north west) {2};
+  \node[badge] at (6.6,1.6) {3};
+  \node[badge] at (res.north west) {4};
+\end{tikzpicture}
+
+\vspace{0.4cm}
+\begin{tikzpicture}
+  \node[rounded corners=3pt, fill=pale, text width=9.5cm, minimum height=2.0cm, inner sep=7pt, align=left, font=\footnotesize] (an) {%
+    \hspace{2.45cm}\parbox[t]{6.9cm}{{\bfseries Analogy: there and back again.} Walk route B, then walk route A in reverse.
+    If A and B are the same route, you always end up back home (00). The more the routes differ, the less often you land at home.}};
+  \node[circle, fill=indigo, text=white, font=\bfseries\scriptsize, minimum size=0.6cm, inner sep=0] (h) at ($(an.west)+(0.55,0)$) {00};
+  \draw[arr, purple] ($(h.east)+(0.05,0.12)$) to[bend left=35] node[above, font=\scriptsize] {B} ($(h.east)+(1.7,0.12)$);
+  \draw[arr, coral] ($(h.east)+(1.7,-0.12)$) to[bend left=35] node[below, font=\scriptsize] {A, reversed} ($(h.east)+(0.05,-0.12)$);
+\end{tikzpicture}
+\column{0.32\textwidth}
+\ann{1}{Encode point B}{Run the feature map for $x_j$.}
+\ann{2}{Undo point A}{Run $x_i$'s feature map in reverse.}
+\ann{3}{Read both qubits}{Repeat 50{,}000 times per pair.}
+\ann{4}{Similarity = share of 00}{Same point: always 00 (score 1). Very different points: 00 is rare (score near 0).}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Method 2: from a similarity table to an answer}
+\centering
+\begin{tikzpicture}
+  \begin{scope}[x=0.34cm, y=0.34cm, shift={(0,10)}]
+    \input{figures/kernel10.tex}
+    \foreach \i in {0,...,9} {
+      \pgfmathsetmacro{\c}{\i<5 ? "coral" : "teal"}
+      \fill[\c] (-0.55,-\i-0.46) circle (0.18);
+      \fill[\c] (\i+0.46,0.55) circle (0.18);
+    }
+  \end{scope}
+  \node[badge] at (3.75,3.75) {1};
+  \node[capt, anchor=north] at (1.7,-0.1) {10 real training points; darker = more alike};
+  \node[box, text width=2.3cm, minimum height=1.3cm] (svm) at (6.2,1.7) {\bfseries Normal SVM\\ \normalfont\footnotesize finds the widest street};
+  \node[box, text width=2.3cm, minimum height=1.3cm] (sv) at (9.3,1.7) {\bfseries Support vectors\\ \normalfont\footnotesize the key points};
+  \node[tint=coral, text width=2.5cm, minimum height=1.3cm] (np) at (12.55,1.7) {\bfseries New point\\ \normalfont\footnotesize compare it to the support vectors};
+  \draw[arr] (3.75,1.7) -- (svm); \draw[arr] (svm) -- (sv); \draw[arr] (sv) -- (np);
+  \node[badge] at (svm.north west) {2};
+  \node[badge] at (np.north west) {3};
+\end{tikzpicture}
+
+\begin{columns}[T]
+\column{0.31\textwidth}
+\ann{1}{The similarity table}{Same-colour pairs average \kwithin; mixed pairs \kbetween. Subtle, but enough.}
+\column{0.31\textwidth}
+\ann{2}{Ordinary SVM}{Finds the widest street using only this table.}
+\column{0.31\textwidth}
+\ann{3}{Predicting}{Compare the new point with each support vector; the SVM combines the scores.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Method 2 results}
+\centering
+\begin{tikzpicture}
+  \foreach \cx/\big/\lab in {2.3/100\%/Dataset I, 7.2/100\%/Dataset II, 12.1/94.75\%/Dataset III} {
+    \fill[pale, rounded corners=4pt] (\cx-2.25,0) rectangle (\cx+2.25,2.7);
+    \node[font=\bfseries\small, color=indigo] at (\cx,2.3) {\lab};
+    \node[font=\bfseries\fontsize{28}{30}\selectfont, color=coral] at (\cx,1.25) {\big};
+    \node[capt] at (\cx,0.35) {average test accuracy (10 test sets)};
+  }
+\end{tikzpicture}
+
+\vspace{0.5cm}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\keypoint{Measured vs ideal similarity}{Every entry the hardware measured was within 0.17 of its ideal value, despite noise.}
+\column{0.46\textwidth}
+\keypoint{Same data as Method 1}{Both methods were trained on the same three datasets, so their results compare directly. Method 2 is at least as good in principle: Method 1 can only reach some of the possible cuts.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The paper in four takeaways}
+\centering
+\begin{tikzpicture}[card/.style={rounded corners=4pt, fill=pale, text width=6.4cm, minimum height=2.45cm, inner sep=8pt, align=left, anchor=north west}]
+  \node[card] (a) at (0,0) {{\color{indigo}\bfseries A quantum similarity machine}\par\vspace{3pt}\footnotesize
+     Load each data point into qubits, then measure how much two loaded points overlap.};
+  \node[card] (b) at (7.15,0) {{\color{indigo}\bfseries Two methods, same space}\par\vspace{3pt}\footnotesize
+     Method 1 trains the cut on the chip. Method 2 hands the similarity table to an ordinary SVM.};
+  \node[card] (c) at (0,-2.75) {{\color{indigo}\bfseries Needed for any advantage}\par\vspace{3pt}\footnotesize
+     The similarity must be hard for a normal computer to calculate. Otherwise, just calculate it classically.};
+  \node[card] (d) at (7.15,-2.75) {{\color{indigo}\bfseries The fine print}\par\vspace{3pt}\footnotesize
+     Only 2 qubits, and data designed to fit the circuit. It shows the method \emph{works}, not that it \emph{beats} classical methods.};
+  \foreach \n/\k in {a/1,b/2,c/3,d/4} \node[badge] at (\n.north west) {\k};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------
+{\setbeamercolor{background canvas}{bg=indigo}
+\begin{frame}[plain]
+\vspace*{1.0cm}
+{\color{coral}\bfseries\small What came next\par}\vspace{0.2cm}
+{\color{white}\bfseries\LARGE Does this actually beat a normal computer?\par}\vspace{0.5cm}
+\begin{minipage}{0.78\textwidth}\raggedright\color{pale}\normalsize
+Huang et al. (2021) show that a normal computer that \emph{learns from examples} is a much tougher opponent than one
+that has to simulate the quantum circuit, and they give a test for when a quantum kernel can win.\par\vspace{0.4cm}
+{\color{white}\bfseries See the companion deck: \emph{Power of data in quantum machine learning, explained}.}
+\end{minipage}
+\end{frame}}
+
+\end{document}
