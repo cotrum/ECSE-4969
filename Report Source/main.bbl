@@ -1,0 +1,14 @@
+\begin{thebibliography}{1}
+
+\bibitem{huang2021}
+H.-Y. Huang, M.~Broughton, M.~Mohseni, R.~Babbush, S.~Boixo, H.~Neven, and
+  J.~R. McClean, ``Power of data in quantum machine learning,'' {\em Nature
+  Communications}, vol.~12, p.~2631, 2021.
+
+\bibitem{havlicek2019}
+V.~Havl{\'i}{\v{c}}ek, A.~D. C{\'o}rcoles, K.~Temme, A.~W. Harrow, A.~Kandala,
+  J.~M. Chow, and J.~M. Gambetta, ``Supervised learning with quantum-enhanced
+  feature spaces,'' {\em Nature}, vol.~567, no.~7747, pp.~209--212, 2019.
+\newblock Preprint: arXiv:1804.11326.
+
+\end{thebibliography}

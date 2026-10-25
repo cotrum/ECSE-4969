@@ -1,0 +1,88 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{titling}
+\setlength{\droptitle}{-6em}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+\title{Preliminary Results}
+\author{Mary Cotrupi \and Leila Emil Mamedova \and Demetri Sotirelis}
+\date{ECSE 4969: Quantum Information Processing}
+
+\begin{document}
+\maketitle
+
+% =====================================================================
+\section{Reproducing Havl\'{i}\v{c}ek et al.\ (2019)}
+\label{sec:havlicek}
+
+Before exploring quantum advantage as shown in~\cite{huang2021}, we first decided to produce a QML algorithm, specifically as shown in our first paper,~\cite{havlicek2019}. This report details our reproduction of the QML algorithm implemented in that paper.
+
+The paper produces two QML algorithms, one based on randomized voting, and another based on a similarity table. In both, 
+each data point $\vec{x} \in (0, 2\pi]^2$ is loaded into two qubits by the paper's feature map $|\Phi([x_1,x_2])\rangle$, and the $\pm 1$ labels are also generated from the same map. 
+Since random data within $\pm 0.3$ is rejected, which guarantees a classifier exists.
+
+As previously mentioned, the paper explores two methods. Method~1 trains a quantum circuit whose measurement outcomes vote on the label, 
+and Method~2 measures the similarity $K(\vec{x}_i, \vec{x}_j) = |\langle \Phi(\vec{x}_i) | \Phi(\vec{x}_j) \rangle|^2$ of every pair of 
+points on the quantum computer before handing the resulting table to a standard support vector machine. We simulated both methods with sampled
+measurement shots, training on 40 points and testing on 100. Figure~\ref{fig:results} shows the results.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.3\textwidth}
+    \centering\includegraphics[width=\linewidth]{dataset.png}
+    \caption{Dataset}\label{fig:dataset}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.3\textwidth}
+    \centering\includegraphics[width=\linewidth]{voting-predictions.png}
+    \caption{Voting classifier}\label{fig:voting-pred}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.3\textwidth}
+    \centering\includegraphics[width=\linewidth]{voting-confidence.png}
+    \caption{Vote confidence}\label{fig:voting-conf}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}[t]{0.3\textwidth}
+    \centering\includegraphics[width=\linewidth]{similarity-table.png}
+    \caption{Similarity table}\label{fig:kernel}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.3\textwidth}
+    \centering\includegraphics[width=\linewidth]{svm-predictions.png}
+    \caption{SVM classifier}\label{fig:svm-pred}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.3\textwidth}
+    \centering\includegraphics[width=\linewidth]{svm-output.png}
+    \caption{SVM output}\label{fig:svm-out}
+  \end{subfigure}
+  \caption{Reproduction of Havl\'{i}\v{c}ek et al.~\cite{havlicek2019}. In (a), (b) and (e), shading is the label
+  (dark gray $+1$, light gray $-1$, white = discarded gap); filled markers are $+1$ and open markers $-1$.}
+  \label{fig:results}
+\end{figure}
+
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Figure~\ref{fig:results}(a) shows the label of every point in the square, with regions tangled in the $(x_1, x_2)$ plane. The white gap is the $\pm 0.3$ space where no data exists, the light gray is negative, and the dark grey is positive.
+  \item Figure~\ref{fig:results}(b) shows Method~1's predictions for the 100 test points. Crosses mark the 9 mistakes shown in Figure~\ref{fig:results}(c).
+  \item Figure~\ref{fig:results}(c) shows, for each test point, the measured share of even versus odd parity, mistakes are visible where they overlap.
+   \item Figure~\ref{fig:results}(d) shows the quantum similarity between all 40 training points, grouped by label. This structure is passed to the SVM.
+  \item Figure~\ref{fig:results}(e) shows Method~2's predictions for the same test points. Circles
+  mark the support vectors.
+  \item Figure~\ref{fig:results}(f) shows the SVM output $\sum_i y_i \alpha_i K(\vec{x}_i, \vec{s}) + b$ for each test
+  point $\vec{s}$, sorted. Every $+1$ point (black) scores above zero and every $-1$ point (white) below, so the classes
+  are fully separated.
+\end{itemize}
+
+Both methods work as described in the paper, which reports close to 91\% and 100\% accuracy respectively for both on real
+hardware~\cite{havlicek2019}.
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}

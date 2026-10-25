@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How an SVM is trained from a quantum similarity table</title>
+<style>
+:root{--bg:#ffffff;--text:#1f1e1d;--muted:#5f5e5a;--line:#c9c7bf;--btn:#d3d1c7;--btnhover:#f1efe8}
+@media (prefers-color-scheme: dark){:root{--bg:#1f1e1d;--text:#ecebe6;--muted:#b4b2a9;--line:#5f5e5a;--btn:#5f5e5a;--btnhover:#2c2c2a}}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:720px;margin:24px auto;padding:0 20px}
+h1{font-size:20px;font-weight:500;margin:0 0 4px}
+.sub{font-size:14px;color:var(--muted);margin:0 0 12px}
+svg text{fill:var(--text);font-family:inherit}
+.ts{font-size:12px}.th{font-size:14px;font-weight:500}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px}
+button{font:inherit;font-size:14px;color:var(--text);background:transparent;border:0.5px solid var(--btn);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--btnhover)}
+.rule{font-size:13px;color:var(--muted);margin:4px 0 0;font-family:ui-monospace,Menlo,Consolas,monospace}
+#cap{font-size:14px;color:var(--muted);margin:6px 0 0;min-height:48px;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+<h1>How an SVM is trained from a quantum similarity table</h1>
+<p class="sub">8 real training points from the Havlicek et al. (2019) reproduction. Press play, or use Step to go one move at a time.</p>
+<svg width="100%" viewBox="0 0 680 430" id="sv" role="img" aria-label="SVM training animation">
+<text class="ts" x="60" y="18">similarity table K (real quantum kernel, 8 training points)</text>
+<g id="colm"></g><g id="rowm"></g><g id="cells"></g><g id="svo"></g>
+<rect id="rowhl" x="57" y="57" width="182" height="26" rx="3" fill="none" stroke="var(--text)" stroke-width="1" opacity="0"/>
+<rect id="cur" x="58" y="58" width="24" height="24" rx="2" fill="none" stroke="#D85A30" stroke-width="2.5" opacity="0"/>
+<text class="ts" x="60" y="262" id="prog"></text>
+<g id="sgrp" opacity="0">
+<circle cx="46" cy="301" r="9" fill="none" stroke="var(--text)" stroke-width="1"/><text class="ts" x="46" y="305" text-anchor="middle">s</text>
+<g id="srow"></g>
+</g>
+<text class="th" x="290" y="40" id="ph"></text>
+<text class="ts" x="290" y="62">j</text><text class="ts" x="350" y="62" text-anchor="end">αⱼyⱼ</text><text class="ts" x="440" y="62" text-anchor="end" id="kh">Kₖⱼ+1</text><text class="ts" x="530" y="62" text-anchor="end">term</text>
+<line x1="288" y1="68" x2="540" y2="68" stroke="var(--line)" stroke-width="0.5"/>
+<g id="rows"></g>
+<text class="ts" x="290" y="226" id="l1"></text>
+<text class="ts" x="290" y="244" id="l2"></text>
+<text class="th" x="290" y="264" id="l3"></text>
+<text class="ts" x="290" y="300">weights αⱼ</text>
+<line x1="292" y1="410" x2="532" y2="410" stroke="var(--line)" stroke-width="1"/>
+<g id="bars"></g><g id="bval"></g>
+</svg>
+<div class="ctl">
+<button id="play" aria-label="Play">▶ Play</button>
+<button id="step">Step</button>
+<button id="skip">Skip to end of training</button>
+<button id="reset" aria-label="Reset">↺ Reset</button>
+</div>
+<p class="rule">marginₖ = yₖ Σⱼ αⱼ yⱼ (Kₖⱼ + 1) &nbsp;·&nbsp; αₖ ← clip(αₖ + (1 − marginₖ) / (Kₖₖ + 1), 0, C)</p>
+<p id="cap"></p>
+</main>
+<script>
+const K=[[1.0,0.52,0.75,0.97,0.23,0.04,0.01,0.03],[0.52,1.0,0.79,0.55,0.44,0.26,0.1,0.12],[0.75,0.79,1.0,0.66,0.36,0.09,0.01,0.01],[0.97,0.55,0.66,1.0,0.23,0.07,0.01,0.07],[0.23,0.44,0.36,0.23,1.0,0.78,0.65,0.57],[0.04,0.26,0.09,0.07,0.78,1.0,0.91,0.75],[0.01,0.1,0.01,0.01,0.65,0.91,1.0,0.79],[0.03,0.12,0.01,0.07,0.57,0.75,0.79,1.0]];
+const Y=[1,1,1,1,-1,-1,-1,-1], S=[0.72,0.31,0.36,0.77,0.17,0.17,0.04,0.14], C=10, TOL=1e-3;
+const CO="#D85A30", TE="#1D9E75", NS="http://www.w3.org/2000/svg";
+const g=id=>document.getElementById(id);
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+const cx=j=>60+22*j, bx=j=>300+30*j, f2=v=>(v<0?"−":"")+Math.abs(v).toFixed(2), sg=v=>(v<0?"−":"+")+Math.abs(v).toFixed(2);
+let maxA=0,sweeps=0;{const a=new Array(8).fill(0);for(let s=0;s<300;s++){let d=0;for(let k=0;k<8;k++){let m=0;for(let j=0;j<8;j++)m+=a[j]*Y[j]*(K[k][j]+1);m*=Y[k];const n=Math.min(C,Math.max(0,a[k]+(1-m)/(K[k][k]+1)));d=Math.max(d,Math.abs(n-a[k]));a[k]=n;maxA=Math.max(maxA,n)}sweeps=s+1;if(d<TOL)break}}
+const SC=95/maxA;
+const bars=[],bv=[],svo=[],sc=[],rows=[];
+for(let i=0;i<8;i++)for(let j=0;j<8;j++)el("rect",{x:cx(j),y:60+22*i,width:20,height:20,fill:TE,opacity:Math.max(.06,K[i][j])},g("cells"));
+for(let j=0;j<8;j++){
+ el("circle",{cx:cx(j)+10,cy:46,r:5,fill:Y[j]>0?CO:TE},g("colm"));
+ const t=el("text",{x:cx(j)+10,y:36,class:"ts","text-anchor":"middle"},g("colm"));t.textContent=j+1;
+ el("circle",{cx:46,cy:70+22*j,r:5,fill:Y[j]>0?CO:TE},g("rowm"));
+ bars.push(el("rect",{x:bx(j),y:410,width:22,height:0,rx:2,fill:Y[j]>0?CO:TE},g("bars")));
+ const n=el("text",{x:bx(j)+11,y:424,class:"ts","text-anchor":"middle"},g("bval"));n.textContent=j+1;
+ bv.push(el("text",{x:bx(j)+11,y:404,class:"ts","text-anchor":"middle"},g("bval")));
+ svo.push(el("rect",{x:cx(j)-2,y:57,width:24,height:182,rx:2,fill:"none",stroke:"var(--text)","stroke-width":1.5,opacity:0},g("svo")));
+ sc.push(el("rect",{x:cx(j),y:291,width:20,height:20,fill:TE,opacity:Math.max(.06,S[j])},g("srow")));
+ const r=[290,350,440,530].map((x,c)=>el("text",{x:x,y:86+17*j,class:"ts","text-anchor":c?"end":"start"},g("rows")));rows.push(r);
+}
+const curHL=el("rect",{x:300-4,y:410-100,width:30,height:104,rx:3,fill:"none",stroke:"var(--text)","stroke-width":1,opacity:0},g("bars"));
+let st;
+function reset(){st={a:new Array(8).fill(0),phase:"train",sweep:0,k:0,j:0,snap:null,upd:null,dmax:0};newSnap();render()}
+function newSnap(){const k=st.k;st.snap=st.a.map((v,r)=>({ay:v*Y[r],kp:K[k][r]+1}));st.upd=null}
+function applyUpd(){const k=st.k;let sum=0;st.snap.forEach(t=>sum+=t.ay*t.kp);const m=Y[k]*sum,old=st.a[k];
+ const n=Math.min(C,Math.max(0,old+(1-m)/(K[k][k]+1)));st.dmax=Math.max(st.dmax,Math.abs(n-old));st.a[k]=n;st.upd={sum,m,old,n}}
+function nextK(){st.k++;if(st.k>7){st.k=0;st.sweep++;if(st.dmax<TOL||st.sweep>=sweeps){st.phase="trained";return}st.dmax=0}newSnap();st.j=0}
+function tick(detail){
+ if(st.phase==="train"){
+  if(detail&&st.j<8){st.j++}
+  else if(detail&&st.j===8){applyUpd();st.j=9}
+  else if(!detail){if(st.j<9)applyUpd();st.j=9;render();nextK();return}
+  else nextK();
+ } else if(st.phase==="trained"){st.phase="classify";st.j=0;st.snap=st.a.map((v,r)=>({ay:v*Y[r],kp:S[r]+1}));st.upd=null}
+ else if(st.phase==="classify"){if(st.j<8)st.j++;else if(st.j===8){let s=0;st.snap.forEach(t=>s+=t.ay*t.kp);st.upd={sum:s};st.j=9}else{st.phase="done"}}
+ render();
+}
+const sv=()=>st.a.map((v,i)=>v>1e-3?i:-1).filter(i=>i>=0);
+function render(){
+ const tr=st.phase==="train", cl=st.phase==="classify"||st.phase==="done";
+ st.a.forEach((v,j)=>{const h=v*SC;bars[j].setAttribute("y",(410-h).toFixed(1));bars[j].setAttribute("height",h.toFixed(1));bv[j].setAttribute("y",(404-h).toFixed(1));bv[j].textContent=v>1e-3?v.toFixed(2):"0"});
+ g("rowhl").setAttribute("opacity",tr?1:0);g("rowhl").setAttribute("y",57+22*st.k);
+ curHL.setAttribute("opacity",tr?1:0);curHL.setAttribute("x",bx(st.k)-4);
+ const showCur=(tr&&st.j>0&&st.j<=8)||(st.phase==="classify"&&st.j>0&&st.j<=8);
+ g("cur").setAttribute("opacity",showCur?1:0);
+ if(showCur){g("cur").setAttribute("x",cx(st.j-1)-2);g("cur").setAttribute("y",tr?58+22*st.k:289)}
+ const done=!tr, svs=sv();
+ svo.forEach((o,j)=>o.setAttribute("opacity",done&&svs.includes(j)?1:0));
+ g("sgrp").setAttribute("opacity",cl?1:0);
+ sc.forEach((c,j)=>c.setAttribute("opacity",(cl&&!svs.includes(j)?.25:1)*Math.max(.06,S[j])));
+ g("kh").textContent=cl?"K(xⱼ,s)+1":"Kₖⱼ+1";
+ const filled=st.j>=9?8:st.j;let part=0;
+ rows.forEach((r,i)=>{const t=st.snap&&(tr||cl)&&i<filled?st.snap[i]:null;
+  if(t){const v=t.ay*t.kp;part+=v;r[0].textContent=i+1;r[1].textContent=f2(t.ay);r[2].textContent=t.kp.toFixed(2);r[3].textContent=sg(v)}else r.forEach(x=>x.textContent="")});
+ if(tr){g("ph").textContent=`Updating the weight of point ${st.k+1} (label ${Y[st.k]>0?"+1":"−1"})`;
+  g("prog").textContent=`sweep ${st.sweep+1} of ${sweeps} · point ${st.k+1} of 8`;
+  g("l1").textContent=filled?`Σ so far = ${f2(part)}`:"";
+  g("l2").textContent=st.upd?`margin = yₖ·Σ = ${f2(st.upd.m)}  (${st.upd.m<1?"below 1: raise αₖ":"above 1: lower αₖ"})`:"";
+  g("l3").textContent=st.upd?`α${st.k+1}: ${st.upd.old.toFixed(2)} → ${st.upd.n.toFixed(2)}`:"";
+  g("cap").textContent=st.sweep===0?"Walking across row k: each term is αⱼyⱼ(Kₖⱼ+1), how hard point j's current vote pushes on point k. A point that's already safely past the margin (≥ 1) has its weight lowered; one that isn't gets more weight.":"Same rule, sweep after sweep. Weights that keep getting lowered hit 0 and stay there.";
+ } else if(st.phase==="trained"){g("ph").textContent=`Training done after ${sweeps} sweeps`;
+  g("prog").textContent=`support vectors: points ${svs.map(i=>i+1).join(", ")}`;["l1","l2","l3"].forEach(id=>g(id).textContent="");
+  g("cap").textContent=`The weights stopped changing. Only points ${svs.map(i=>i+1).join(", ")} kept a weight: they're the support vectors (outlined). The rest sit safely past the margin, so their weights fell to 0.`;
+ } else {g("ph").textContent="Scoring a new point s with the trained weights";g("prog").textContent="";
+  g("l1").textContent=filled?`Σ so far = ${f2(part)}`:"";
+  g("l2").textContent=st.upd?"(the +1 in each term folds in the offset b = Σⱼ αⱼyⱼ)":"";
+  g("l3").textContent=st.upd?`f(s) = ${f2(st.upd.sum)} ${st.upd.sum>0?"> 0 → predict +1":"< 0 → predict −1"}`:"";
+  g("cap").textContent=st.upd?"Positive total, so s is classified +1. Points with α = 0 added nothing.":"Same walk along the new point's row. Only the support vectors (bright cells) have nonzero weight, so only they add to the sum.";}
+}
+let timer=null;
+function loop(){const tr=st.phase==="train";const detail=!(tr&&st.sweep>0);tick(detail);if(st.phase==="done"){stop();return}
+ timer=setTimeout(loop,tr&&st.sweep>0?90:(st.phase==="trained"?1800:420))}
+function stop(){clearTimeout(timer);timer=null;g("play").textContent="▶ Play";g("play").setAttribute("aria-label","Play")}
+g("play").onclick=()=>{if(timer){stop();return}if(st.phase==="done")reset();g("play").textContent="❚❚ Pause";g("play").setAttribute("aria-label","Pause");loop()};
+g("step").onclick=()=>{stop();if(st.phase!=="done")tick(true)};
+g("skip").onclick=()=>{stop();while(st.phase==="train"){if(st.j<9)applyUpd();st.j=9;nextK()}render()};
+g("reset").onclick=()=>{stop();reset()};
+reset();
+</script>
+</body>
+</html>

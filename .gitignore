@@ -1,3 +1,7 @@
-.claude
 .DS_Store
-
+*.log
+*.out
+*.aux
+*.fdb_latexmk
+*.fls
+.claude
