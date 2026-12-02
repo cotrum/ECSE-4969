@@ -1,0 +1,45 @@
+{
+  "gaps": [
+    0,
+    0.15,
+    0.3,
+    0.45,
+    0.6
+  ],
+  "seeds": [
+    7,
+    19,
+    42
+  ],
+  "label_seed": 2019,
+  "validation_seed": 10001,
+  "test_seed": 10002,
+  "n_train": 40,
+  "n_validation": 40,
+  "n_test": 100,
+  "evaluation_gap": 0,
+  "kernel_shots": 1024,
+  "simulation_seed": 1701,
+  "noise": {
+    "single_qubit_depolarizing": 0.002,
+    "cx_depolarizing": 0.02,
+    "readout_flip": 0.02
+  },
+  "hardware": {
+    "gaps": [
+      0,
+      0.3,
+      0.6
+    ],
+    "seeds": [
+      7,
+      19,
+      42
+    ],
+    "n_train": 8,
+    "n_validation": 8,
+    "n_test": 16,
+    "shots": 512
+  },
+  "uncertainty": "sample standard deviation across three training seeds"
+}
