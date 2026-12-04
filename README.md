@@ -4,6 +4,8 @@ Mary Cotrupi, Leila Emil Mamedova, Demetri Sotirelis
 In this project, we explore quantum advantage in machine learning. Specifically, we reproduce results obtained in a 2021 paper (Huang et al. - Power of data in quantum machine learning) that show quantum advantage in machine learning applications under certain conditions.
 
 The live LaTeX report document is up on [Overleaf](https://www.overleaf.com/project/6ae229402942d430ac48c84f)
+The LaTeX Report Source is also on overleaf [here](https://www.overleaf.com/project/6b1332396791b95181247668/share#d42e99f6efe7ce5c37fd04c0d776e84d529ebb2020c4596b)
+The slides are also on Overleaf, [here](https://www.overleaf.com/project/6b133291b0e7561057541c64/share#cf099fbcb2ed5842a19cae2a15ba16e7df7b8f65b2416198)
 
 ## Repository Structure
 
