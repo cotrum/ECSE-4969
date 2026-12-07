@@ -1,4 +1,5 @@
 method,gap,val_acc
+classical,0.6,0.6916666666666668
 exact,0.15,0.9666666666666667
 finite-shot,0.6,0.975
 noisy,0.6,0.975
